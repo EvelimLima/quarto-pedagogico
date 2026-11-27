@@ -1,43 +1,66 @@
 /**
- * desenho.js — desenha uma peça em SVG (vista de cima) a partir dos seus bits.
+ * desenho.js — desenha uma peça em SVG, EM PÉ e vista em perspectiva, a partir dos seus bits.
  * Não há imagens: a peça é gerada pela sua representação binária.
  *
- *   alta     → maior e com sombra mais longa
- *   quadrada → trama de cesto de palha
- *   redonda  → anel de semente de Olho-de-Boi
- *   oca      → furo no centro
+ *   cor       → madeira clara (Solimões) ou escura (Rio Negro)
+ *   altura    → MESMA largura; só a altura muda (baixa ou alta)
+ *   forma     → cilindro (semente de Olho-de-Boi) ou bloco quadrado (cesto)
+ *   estrutura → maciça ou oca (furo no topo)
+ *
+ * Tudo cabe numa caixa 100 × 100, com a base sempre no mesmo lugar,
+ * para que peças altas e baixas fiquem lado a lado na mesma linha de chão.
  */
 import { bit } from '../logica/pecas.js';
 
+const CX = 50;          // centro horizontal
+const RX = 30;          // meia largura da peça (igual para todas)
+const RY = 14;          // "achatamento" da perspectiva no topo
+const CHAO = 82;        // centro da base (onde a peça encosta no chão)
+const ALTURA = [24, 60];  // altura do corpo: baixa, alta
+
+const MADEIRA = [
+  // clara (Solimões)
+  { topo: '#F1DDB4', luz: '#E6C893', sombra: '#B88A52', anel: '#C9A26C', borda: '#8F6B38' },
+  // escura (Rio Negro)
+  { topo: '#8A5634', luz: '#6E4126', sombra: '#3E2414', anel: '#B07A50', borda: '#D9B98F' },
+];
+
 export function pecaSVG(id) {
   const escura = bit(id, 0), alta = bit(id, 1), quadrada = bit(id, 2), oca = bit(id, 3);
-  const fill  = escura ? '#3B2413' : '#EBCF9C';
-  const borda = escura ? '#140B05' : '#8F6B38';
-  const trama = escura ? '#6E4C2D' : '#B8904F';
-  const t = alta ? 82 : 52;       // tamanho
-  const o = (100 - t) / 2;        // margem
-  const dy = alta ? 7 : 3;        // deslocamento da sombra
+  const m = MADEIRA[escura];
+  const h = ALTURA[alta];
+  const topo = CHAO - h;                 // centro do topo
+  const g = `g${id}`;                    // ids únicos por peça (gradientes)
 
-  const forma = (x, y, lado, attrs) => quadrada
-    ? `<rect x="${x}" y="${y}" width="${lado}" height="${lado}" rx="${lado * 0.12}" ${attrs}/>`
-    : `<circle cx="${x + lado / 2}" cy="${y + lado / 2}" r="${lado / 2}" ${attrs}/>`;
-
-  let d = forma(o, o + dy, t, 'fill="rgba(0,0,0,.32)"');
-  d += forma(o, o, t, `fill="${fill}" stroke="${borda}" stroke-width="2"`);
+  // sombra no chão
+  let d = `<ellipse cx="${CX}" cy="${CHAO + 4}" rx="${RX + 6}" ry="${RY * 0.8}" fill="rgba(0,0,0,.28)"/>`;
 
   if (quadrada) {
-    for (let k = 1; k < 4; k++) {
-      const p = o + (t * k) / 4;
-      d += `<line x1="${p}" y1="${o + 3}" x2="${p}" y2="${o + t - 3}" stroke="${trama}" stroke-width="1.5"/>`;
-      d += `<line x1="${o + 3}" y1="${p}" x2="${o + t - 3}" y2="${p}" stroke="${trama}" stroke-width="1.5"/>`;
+    // bloco: duas faces laterais + topo em losango
+    const L = CX - RX, R = CX + RX;
+    d += `<polygon points="${L},${topo} ${CX},${topo + RY} ${CX},${CHAO + RY} ${L},${CHAO}" fill="${m.luz}" stroke="${m.borda}" stroke-width="1.4"/>`;
+    d += `<polygon points="${CX},${topo + RY} ${R},${topo} ${R},${CHAO} ${CX},${CHAO + RY}" fill="${m.sombra}" stroke="${m.borda}" stroke-width="1.4"/>`;
+    d += `<polygon points="${L},${topo} ${CX},${topo - RY} ${R},${topo} ${CX},${topo + RY}" fill="${m.topo}" stroke="${m.borda}" stroke-width="1.4"/>`;
+    // trama de cesto no topo
+    for (const f of [0.33, 0.66]) {
+      d += `<line x1="${L + RX * f}" y1="${topo - RY * f}" x2="${CX + RX * f}" y2="${topo + RY * (1 - f)}" stroke="${m.anel}" stroke-width="1"/>`;
+      d += `<line x1="${L + RX * f}" y1="${topo + RY * f}" x2="${CX + RX * f}" y2="${topo - RY * (1 - f)}" stroke="${m.anel}" stroke-width="1"/>`;
+    }
+    if (oca) {
+      const k = 0.42;
+      d += `<polygon points="${CX - RX * k},${topo} ${CX},${topo - RY * k} ${CX + RX * k},${topo} ${CX},${topo + RY * k}" fill="#140B05"/>`;
     }
   } else {
-    d += `<circle cx="50" cy="50" r="${t * 0.36}" fill="none" stroke="${trama}" stroke-width="1.5"/>`;
-  }
-
-  if (oca) {
-    const h = t * 0.4, ho = (100 - h) / 2;
-    d += forma(ho, ho, h, `fill="#150C06" stroke="${borda}" stroke-width="1.5"`);
+    // cilindro: corpo com degradê + topo em elipse
+    d += `<defs><linearGradient id="${g}" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="${m.luz}"/><stop offset=".45" stop-color="${m.topo}"/><stop offset="1" stop-color="${m.sombra}"/>
+    </linearGradient></defs>`;
+    d += `<path d="M${CX - RX},${topo} V${CHAO} A${RX},${RY} 0 0 0 ${CX + RX},${CHAO} V${topo} Z" fill="url(#${g})" stroke="${m.borda}" stroke-width="1.4"/>`;
+    d += `<ellipse cx="${CX}" cy="${topo}" rx="${RX}" ry="${RY}" fill="${m.topo}" stroke="${m.borda}" stroke-width="1.4"/>`;
+    // anéis da semente no topo
+    d += `<ellipse cx="${CX}" cy="${topo}" rx="${RX * 0.68}" ry="${RY * 0.68}" fill="none" stroke="${m.anel}" stroke-width="1"/>`;
+    if (oca) d += `<ellipse cx="${CX}" cy="${topo}" rx="${RX * 0.42}" ry="${RY * 0.42}" fill="#140B05"/>`;
+    else d += `<ellipse cx="${CX}" cy="${topo}" rx="${RX * 0.36}" ry="${RY * 0.36}" fill="none" stroke="${m.anel}" stroke-width="1"/>`;
   }
 
   return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">${d}</svg>`;
