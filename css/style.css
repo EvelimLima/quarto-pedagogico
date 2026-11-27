@@ -6,7 +6,7 @@
 
 /* ===== Tokens de cor (claro / escuro) ===== */
 :root {
-  --pagina: #E2E8DA;
+  --pagina: #c6d5cc;
   --tinta: #1B2A1F;
   --suave: #4E5E52;
   --painel: #F2F5EE;
@@ -30,12 +30,12 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --pagina: #7bc998; --tinta: #1B2A1F; --suave: #61745e; --painel: #a8c2b0;
+    --pagina: #c6d5cc; --tinta: #1B2A1F; --suave: #61745e; --painel: #a8c2b0;
     --linha: #2C3D30; --terra-firme: #7DB388; --igarape: #62B6C8;
   }
 }
 :root[data-theme="dark"] {
-  --pagina: #101913; --tinta: #1B2A1F; --suave: #A6B3A4; --painel: #181c25;
+  --pagina: #8ab699; --tinta: #1B2A1F; --suave: #A6B3A4; --painel: #181c25;
   --linha: #2C3D30; --terra-firme: #7DB388; --igarape: #62B6C8;
 }
 
@@ -88,23 +88,45 @@ a { color: inherit; }
 
 /* ===== Painel ===== */
 .painel { display: grid; gap: 1.25rem; }
-.vez {
-  --emblema-fundo: var(--cor-vez);
-  display: flex; align-items: center; gap: 0.9rem;
-  background: var(--cor-vez); color: #fff; border-radius: 16px; padding: 0.85rem 1rem;
-  box-shadow: 0 6px 16px rgba(0,0,0,.18);
-  scroll-margin-top: 0.75rem;
+/* Faixa da vez: os dois povos lado a lado; o da vez aceso, o outro bloqueado */
+.vez { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; scroll-margin-top: 0.75rem; }
+.povo {
+  --emblema-fundo: var(--cor-povo);
+  display: flex; flex-direction: column; gap: 0.35rem; min-width: 0;
+  border-radius: 16px; padding: 0.7rem 0.75rem; border: 3px solid transparent;
 }
-.vez-emblema { width: 3.6rem; height: 3.6rem; flex: none; color: #F7EBD3; }
-.vez-emblema:empty { display: none; }
-.vez-emblema svg { width: 100%; height: 100%; display: block; }
-.vez-texto { display: grid; gap: 0.1rem; }
-.vez-passo { font-size: 0.8rem; font-weight: 700; opacity: .85; }
-.vez strong { font-family: var(--titulo); font-size: 1.45rem; line-height: 1.1; }
-.vez-texto > span { color: rgba(255,255,255,.9); line-height: 1.35; }
+.povo-cab { display: flex; align-items: center; gap: 0.45rem; }
+.povo-emblema { width: 2.5rem; height: 2.5rem; flex: none; color: #F7EBD3; }
+.povo-emblema svg { width: 100%; height: 100%; display: block; }
+.povo-nome { font-family: var(--titulo); font-weight: 800; font-size: 1.15rem; line-height: 1.05; }
+.povo-estado { display: flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.povo-aviso { font-size: 0.85rem; line-height: 1.3; }
+.cadeado { width: 0.95rem; height: 0.95rem; flex: none; }
+
+/* aceso: é a vez deste povo */
+.povo.ativo { background: var(--cor-povo); color: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.2); }
+.povo-passos { list-style: none; margin: 0.1rem 0 0; padding: 0; display: grid; gap: 0.3rem; font-size: 0.85rem; line-height: 1.25; }
+.povo-passos li { display: flex; align-items: flex-start; gap: 0.4rem; opacity: 0.7; }
+.povo-passos li.atual { opacity: 1; font-weight: 700; }
+.povo-passos li.feito span:last-child { text-decoration: line-through; }
+.passo-num { flex: none; width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 2px solid currentColor; display: grid; place-items: center; font-size: 0.7rem; font-weight: 800; line-height: 1; }
+.povo-passos li.atual .passo-num { background: #fff; border-color: #fff; color: var(--cor-povo); }
+
+/* apagado: não é a vez deste povo */
+.povo.bloqueado { background: var(--painel); color: var(--suave); border: 2px dashed var(--linha); }
+.povo.bloqueado .povo-emblema { color: var(--suave); opacity: 0.45; }
+.povo.bloqueado .povo-nome { color: var(--tinta); opacity: 0.7; }
+
+/* fim da partida */
+.povo.venceu { background: var(--cor-povo); color: #fff; border-color: var(--sol); box-shadow: 0 0 0 3px rgba(242,183,5,.35); }
+.povo.perdeu, .povo.empate { background: var(--painel); color: var(--suave); border: 2px solid var(--linha); }
+.povo.perdeu .povo-emblema, .povo.empate .povo-emblema { color: var(--suave); opacity: 0.6; }
+.povo.perdeu .povo-nome, .povo.empate .povo-nome { color: var(--tinta); }
+
 @media (prefers-reduced-motion: no-preference) {
-  .vez.chegou { animation: chegada .6s ease-out; }
-  .vez.chegou .vez-emblema { animation: emblema .6s ease-out; }
+  .povo { transition: background-color .3s ease, color .3s ease, box-shadow .3s ease; }
+  .vez.chegou .povo.ativo, .vez.chegou .povo.venceu { animation: chegada .6s ease-out; }
+  .vez.chegou .povo.ativo .povo-emblema, .vez.chegou .povo.venceu .povo-emblema { animation: emblema .6s ease-out; }
   @keyframes chegada { 0% { transform: scale(.94); } 55% { transform: scale(1.03); } 100% { transform: none; } }
   @keyframes emblema { 0% { transform: rotate(-12deg) scale(.7); } 60% { transform: rotate(6deg) scale(1.1); } 100% { transform: none; } }
 }

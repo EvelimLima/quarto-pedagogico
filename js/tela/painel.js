@@ -36,48 +36,65 @@ export const EMBLEMA = [
 
 let ultimaVez = null; // para animar só quando a vez troca
 
+const CADEADO = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="cadeado">
+  <rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="currentColor"/>
+  <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/>
+</svg>`;
+
+/** Cartão de um povo: aceso quando é a vez dele, apagado e com cadeado quando não é. */
+function cartaoPovo(i, estado) {
+  const { resultado, fase, vez, tabuleiro } = estado;
+  const outro = POVOS[1 - i].curto;
+  const cab = `<span class="povo-cab"><span class="povo-emblema">${EMBLEMA[i]}</span><span class="povo-nome">${POVOS[i].curto}</span></span>`;
+
+  if (resultado) {
+    const venceu = resultado.tipo === 'vitoria' && resultado.povo === i;
+    const classe = resultado.tipo === 'empate' ? 'empate' : venceu ? 'venceu' : 'perdeu';
+    const texto = resultado.tipo === 'empate' ? 'Empate' : venceu ? 'Venceu!' : 'Não foi desta vez';
+    return `<div class="povo ${classe}" style="--cor-povo:${COR_POVO[i]}">${cab}<span class="povo-estado">${texto}</span></div>`;
+  }
+
+  if (vez !== i) {
+    return `<div class="povo bloqueado" style="--cor-povo:${COR_POVO[i]}">${cab}
+      <span class="povo-estado">${CADEADO} Aguarde</span>
+      <span class="povo-aviso">Você vai receber uma peça do ${outro}.</span></div>`;
+  }
+
+  // Na sua vez: 1) colocar a peça recebida; 2) entregar uma peça ao outro povo.
+  // Na primeira jogada da partida não há peça recebida: só o passo de entregar.
+  const primeira = fase === 'escolher' && tabuleiro.every(p => p === null);
+  const passos = [];
+  if (!primeira) passos.push({ texto: 'Colocar a peça recebida', classe: fase === 'posicionar' ? 'atual' : 'feito' });
+  passos.push({ texto: `Entregar uma peça ao ${outro}`, classe: fase === 'escolher' ? 'atual' : 'pendente' });
+  const lista = passos.map((p, k) =>
+    `<li class="${p.classe}"><span class="passo-num">${p.classe === 'feito' ? '✓' : k + 1}</span><span>${p.texto}</span></li>`).join('');
+  return `<div class="povo ativo" style="--cor-povo:${COR_POVO[i]}">${cab}
+    <span class="povo-estado">Sua vez</span>
+    <ol class="povo-passos">${lista}</ol></div>`;
+}
+
 export function renderVez(el, estado) {
   const { resultado, fase, vez } = estado;
-  let povo, titulo, passo, texto;
+  const povo = resultado?.tipo === 'vitoria' ? resultado.povo : resultado ? null : vez;
 
-  if (resultado?.tipo === 'vitoria') {
-    povo = resultado.povo;
-    titulo = `Vitória dos ${POVOS[povo].nome}!`;
-    passo = 'Fim da partida';
-    texto = 'Toque em Nova partida para jogar outra vez.';
-  } else if (resultado?.tipo === 'empate') {
-    povo = null;
-    titulo = 'Empate na clareira';
-    passo = 'Fim da partida';
-    texto = 'Ninguém completou uma linha.';
-  } else {
-    povo = vez;
-    titulo = `Vez do ${POVOS[vez].curto}`;
-    passo = fase === 'escolher' ? 'Passo 1 de 2' : 'Passo 2 de 2';
-    texto = fase === 'escolher'
-      ? `Escolham na reserva a peça que o ${POVOS[1 - vez].curto} vai colocar.`
-      : 'Coloquem a peça entregue em uma casa vazia.';
-  }
+  // Texto lido por leitores de tela (os cartões são visuais)
+  let resumo;
+  if (resultado?.tipo === 'vitoria') resumo = `Vitória dos ${POVOS[resultado.povo].nome}.`;
+  else if (resultado) resumo = 'Empate na clareira.';
+  else resumo = fase === 'escolher'
+    ? `Vez do ${POVOS[vez].curto}: escolham na reserva a peça que o ${POVOS[1 - vez].curto} vai colocar.`
+    : `Vez do ${POVOS[vez].curto}: coloquem a peça recebida em uma casa vazia.`;
 
   const cor = povo === null ? 'var(--empate)' : COR_POVO[povo];
   el.style.setProperty('--cor-vez', cor);
   document.querySelector('.jogo')?.style.setProperty('--cor-vez', cor);
 
-  el.innerHTML = `
-    <span class="vez-emblema">${povo === null ? '' : EMBLEMA[povo]}</span>
-    <span class="vez-texto">
-      <small class="vez-passo">${passo}</small>
-      <strong>${titulo}</strong>
-      <span>${texto}</span>
-    </span>`;
+  el.innerHTML = `<p class="sr">${resumo}</p>${cartaoPovo(0, estado)}${cartaoPovo(1, estado)}`;
 
-  // anima a faixa quando muda de povo (ou quando a partida termina)
+  // anima o cartão aceso quando muda de povo (ou quando a partida termina)
   const chave = `${povo}-${resultado ? 'fim' : ''}`;
-  if (ultimaVez !== null && chave !== ultimaVez) {
-    el.classList.remove('chegou');
-    void el.offsetWidth; // reinicia a animação
-    el.classList.add('chegou');
-  }
+  if (ultimaVez !== null && chave !== ultimaVez) el.classList.add('chegou');
+  else el.classList.remove('chegou');
   ultimaVez = chave;
 }
 
