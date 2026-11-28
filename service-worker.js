@@ -9,7 +9,7 @@
  *      (o teste tests/pwa.test.js avisa se faltar algum)
  *   2. Mudou qualquer arquivo? Aumente VERSAO, para os celulares baixarem a versão nova.
  */
-const VERSAO = 'quarto-v3';
+const VERSAO = 'quarto-v4';
 
 const ARQUIVOS = [
   './',
@@ -23,6 +23,7 @@ const ARQUIVOS = [
   './js/logica/regras.js',
   './js/logica/vitoria.js',
   './js/logica/grafo.js',
+  './js/logica/ia.js',
   './js/tela/bits.js',
   './js/tela/desenho.js',
   './js/tela/grafo.js',

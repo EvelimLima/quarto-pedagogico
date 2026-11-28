@@ -6,13 +6,15 @@ import { criarPartida, escolherPeca, posicionarPeca } from './logica/regras.js';
 import { renderTabuleiro, renderReserva } from './tela/tabuleiro.js';
 import { renderMao } from './tela/bits.js';
 import { renderVez, renderPlacar, preencherFim } from './tela/painel.js';
-import { trocarAtributo } from './tela/grafo.js'
+import { trocarAtributo } from './tela/grafo.js';
+import { jogadaComputador, NIVEIS } from './logica/ia.js';
 
 const $ = sel => document.querySelector(sel);
 const el = {
   tabuleiro: $('#tabuleiro'), reserva: $('#reserva'), mao: $('#mao'),
   vez: $('#vez'), placar: $('#placar'),
   fim: $('#fim'), fimTitulo: $('#fim-titulo'), fimTexto: $('#fim-texto'),
+  jogo: $('.jogo'), modo: $('#modo'),
 };
 el.fimTexto.addEventListener('click', trocarAtributo);
 
@@ -20,11 +22,28 @@ const placar = [0, 0, 0]; // Terra Firme, Igarapé, empates
 let quemComeca = 0;
 let estado;
 
+// Adversário: 'pessoa' ou um nível do computador ('facil', 'medio', 'dificil').
+// Contra o computador, ele joga como Igarapé (povo 1).
+const COMPUTADOR = 1;
+let modo = 'pessoa';
+let pensando = false;      // true enquanto o computador decide e joga: a pessoa fica bloqueada
+let analise = null;        // o que o computador analisou na última jogada
+let partidaId = 0;         // evita que uma jogada atrasada caia numa partida nova
+
+const contraComputador = () => modo !== 'pessoa';
+const vezDoComputador = () => contraComputador() && estado.fase !== 'fim' && estado.vez === COMPUTADOR;
+const pausa = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 250 : 700);
+
 function render() {
   renderTabuleiro(el.tabuleiro, estado);
   renderReserva(el.reserva, estado);
   renderMao(el.mao, estado);
-  renderVez(el.vez, estado);
+  renderVez(el.vez, estado, {
+    computador: contraComputador() ? COMPUTADOR : null,
+    nivel: contraComputador() ? NIVEIS[modo].nome : '',
+    pensando, analise,
+  });
+  el.jogo.classList.toggle('pensando', pensando || vezDoComputador());
   renderPlacar(el.placar, placar);
 }
 /** no celular, traz a faixa da vez de volta à tela quando ela some de vista. */
@@ -41,11 +60,45 @@ function focar(seletor) {
 }
 
 function novaPartida() {
+  partidaId++;
+  pensando = false;
+  analise = null;
   estado = criarPartida(quemComeca);
   quemComeca = 1 - quemComeca;
   el.fim.hidden = true;
   render();
-  focar('.ficha.disponivel');
+  if (vezDoComputador()) jogarComputador();
+  else focar('.ficha.disponivel');
+}
+
+/** A vez do computador: decide, coloca a peça recebida e entrega uma peça, com pausas para a turma acompanhar. */
+function jogarComputador() {
+  const id = partidaId;
+  pensando = true;
+  render();
+  setTimeout(() => {
+    if (id !== partidaId) return;
+    const j = jogadaComputador(estado, modo);
+    analise = j;
+    if (estado.fase === 'posicionar') {
+      atualizar(posicionarPeca(estado, j.casa));
+      destacar(`[data-casa="${j.casa}"]`);
+      if (estado.fase === 'fim') { pensando = false; render(); return; }
+    }
+    setTimeout(() => {
+      if (id !== partidaId) return;
+      pensando = false;
+      atualizar(escolherPeca(estado, j.peca));
+    }, pausa());
+  }, pausa());
+}
+
+/** Pisca a casa onde o computador jogou. */
+function destacar(seletor) {
+  const alvo = document.querySelector(seletor);
+  if (!alvo) return;
+  alvo.classList.add('recem');
+  setTimeout(() => alvo.classList.remove('recem'), 1600);
 }
 
 function atualizar(novoEstado) {
@@ -60,6 +113,8 @@ function atualizar(novoEstado) {
     preencherFim(el.fimTitulo, el.fimTexto, estado.resultado, estado.tabuleiro);
     el.fim.hidden = false;
     $('#fim-nova').focus();
+  } else if (vezDoComputador()) {
+    if (!pensando) jogarComputador();
   } else if (estado.fase === 'posicionar') {
     focar('.casa.livre');
     mostrarVez();
@@ -68,15 +123,24 @@ function atualizar(novoEstado) {
   }
 }
 
+/** A pessoa só joga quando é a vez dela e o computador não está pensando. */
+const podeJogar = () => !pensando && !vezDoComputador();
+
 el.tabuleiro.addEventListener('click', e => {
   const b = e.target.closest('[data-casa]');
-  if (b) atualizar(posicionarPeca(estado, Number(b.dataset.casa)));
+  if (b && podeJogar()) atualizar(posicionarPeca(estado, Number(b.dataset.casa)));
 });
 el.reserva.addEventListener('click', e => {
   const b = e.target.closest('[data-peca]');
-  if (b) atualizar(escolherPeca(estado, Number(b.dataset.peca)));
+  if (b && podeJogar()) atualizar(escolherPeca(estado, Number(b.dataset.peca)));
 });
 $('#nova').addEventListener('click', novaPartida);
+el.modo.addEventListener('change', () => {
+  modo = el.modo.value;
+  placar.fill(0);       // novo adversário, placar novo
+  quemComeca = 0;       // a pessoa começa
+  novaPartida();
+});
 el.mao.addEventListener('click', e => {
   if (e.target.closest('#rever-bits')) {el.fim.hidden = false; $('#fim-nova').focus();}
 });
