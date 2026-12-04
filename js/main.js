@@ -32,7 +32,11 @@ let partidaId = 0;         // evita que uma jogada atrasada caia numa partida no
 
 const contraComputador = () => modo !== 'pessoa';
 const vezDoComputador = () => contraComputador() && estado.fase !== 'fim' && estado.vez === COMPUTADOR;
-const pausa = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 250 : 700);
+// Ritmo do computador (em milissegundos): devagar o bastante para a turma acompanhar.
+const RITMO = {
+  pensar: 1800,    // tempo mínimo mostrando "Pensando…" antes de colocar a peça
+  entregar: 1800,  // pausa entre colocar a peça e entregar a próxima, para ver onde ele jogou
+};
 
 function render() {
   renderTabuleiro(el.tabuleiro, estado);
@@ -76,21 +80,28 @@ function jogarComputador() {
   const id = partidaId;
   pensando = true;
   render();
+  const inicio = Date.now();
+  // um instante para a tela mostrar "Pensando…" antes de o computador começar a calcular
   setTimeout(() => {
     if (id !== partidaId) return;
     const j = jogadaComputador(estado, modo);
-    analise = j;
-    if (estado.fase === 'posicionar') {
-      atualizar(posicionarPeca(estado, j.casa));
-      destacar(`[data-casa="${j.casa}"]`);
-      if (estado.fase === 'fim') { pensando = false; render(); return; }
-    }
+    // se ele decidiu rápido, espera até completar o tempo mínimo de "Pensando…"
+    const falta = Math.max(0, RITMO.pensar - (Date.now() - inicio));
     setTimeout(() => {
       if (id !== partidaId) return;
-      pensando = false;
-      atualizar(escolherPeca(estado, j.peca));
-    }, pausa());
-  }, pausa());
+      analise = j;
+      if (estado.fase === 'posicionar') {
+        atualizar(posicionarPeca(estado, j.casa));
+        destacar(`[data-casa="${j.casa}"]`);
+        if (estado.fase === 'fim') { pensando = false; render(); return; }
+      }
+      setTimeout(() => {
+        if (id !== partidaId) return;
+        pensando = false;
+        atualizar(escolherPeca(estado, j.peca));
+      }, RITMO.entregar);
+    }, falta);
+  }, 150);
 }
 
 /** Pisca a casa onde o computador jogou. */
@@ -98,7 +109,7 @@ function destacar(seletor) {
   const alvo = document.querySelector(seletor);
   if (!alvo) return;
   alvo.classList.add('recem');
-  setTimeout(() => alvo.classList.remove('recem'), 1600);
+  setTimeout(() => alvo.classList.remove('recem'), 1800);
 }
 
 function atualizar(novoEstado) {

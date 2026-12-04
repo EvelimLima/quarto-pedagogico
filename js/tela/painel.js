@@ -41,23 +41,48 @@ const CADEADO = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" c
   <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/>
 </svg>`;
 
-/** Cartão de um povo: aceso quando é a vez dele, apagado e com cadeado quando não é. */
-function cartaoPovo(i, estado) {
+const fmt = n => n.toLocaleString('pt-BR');
+
+/** O que o computador conta sobre a última jogada que fez. */
+function relatoComputador(analise) {
+  if (!analise) return '';
+  if (analise.fonte === 'vitoria') return 'Vi que podia vencer agora.';
+  if (analise.fonte === 'aleatoria') return 'Joguei sem pensar muito.';
+  if (analise.fonte === 'preparada') return 'Usei uma jogada preparada de abertura.';
+  if (analise.completa) return `Analisei ${fmt(analise.caminhos)} caminhos, até o fim da partida.`;
+  return `Analisei ${fmt(analise.caminhos)} caminhos.`;
+}
+
+/**
+ * Cartão de um povo: aceso quando é a vez dele, apagado e com cadeado quando não é.
+ * extra = { computador: índice do povo do computador ou null, pensando, analise, nivel }
+ */
+function cartaoPovo(i, estado, extra = {}) {
   const { resultado, fase, vez, tabuleiro } = estado;
   const outro = POVOS[1 - i].curto;
-  const cab = `<span class="povo-cab"><span class="povo-emblema">${EMBLEMA[i]}</span><span class="povo-nome">${POVOS[i].curto}</span></span>`;
+  const ehComputador = extra.computador === i;
+  const contraComputador = extra.computador !== null && extra.computador !== undefined;
+  const etiqueta = ehComputador ? `<span class="povo-tag">computador · nível ${extra.nivel.toLowerCase()}</span>`
+    : contraComputador ? '<span class="povo-tag">você</span>' : '';
+  const cab = `<span class="povo-cab"><span class="povo-emblema">${EMBLEMA[i]}</span><span class="povo-nome">${POVOS[i].curto}</span></span>${etiqueta}`;
 
   if (resultado) {
     const venceu = resultado.tipo === 'vitoria' && resultado.povo === i;
     const classe = resultado.tipo === 'empate' ? 'empate' : venceu ? 'venceu' : 'perdeu';
     const texto = resultado.tipo === 'empate' ? 'Empate' : venceu ? 'Venceu!' : 'Não foi desta vez';
-    return `<div class="povo ${classe}" style="--cor-povo:${COR_POVO[i]}">${cab}<span class="povo-estado">${texto}</span></div>`;
+    const relato = ehComputador && extra.analise ? `<span class="povo-aviso">${relatoComputador(extra.analise)}</span>` : '';
+    return `<div class="povo ${classe}" style="--cor-povo:${COR_POVO[i]}">${cab}<span class="povo-estado">${texto}</span>${relato}</div>`;
   }
 
   if (vez !== i) {
+    const aviso = ehComputador
+      ? (relatoComputador(extra.analise) || 'Vou receber uma peça sua.')
+      : contraComputador
+        ? 'O computador está pensando. Você vai receber uma peça dele.'
+        : `Você vai receber uma peça do ${outro}.`;
     return `<div class="povo bloqueado" style="--cor-povo:${COR_POVO[i]}">${cab}
       <span class="povo-estado">${CADEADO} Aguarde</span>
-      <span class="povo-aviso">Você vai receber uma peça do ${outro}.</span></div>`;
+      <span class="povo-aviso">${aviso}</span></div>`;
   }
 
   // Na sua vez: 1) colocar a peça recebida; 2) entregar uma peça ao outro povo.
@@ -68,12 +93,13 @@ function cartaoPovo(i, estado) {
   passos.push({ texto: `Entregar uma peça ao ${outro}`, classe: fase === 'escolher' ? 'atual' : 'pendente' });
   const lista = passos.map((p, k) =>
     `<li class="${p.classe}"><span class="passo-num">${p.classe === 'feito' ? '✓' : k + 1}</span><span>${p.texto}</span></li>`).join('');
+  const estadoTxt = ehComputador ? '<span>Pensando<span class="reticencias"><span>.</span><span>.</span><span>.</span></span></span>' : 'Sua vez';
   return `<div class="povo ativo" style="--cor-povo:${COR_POVO[i]}">${cab}
-    <span class="povo-estado">Sua vez</span>
+    <span class="povo-estado">${estadoTxt}</span>
     <ol class="povo-passos">${lista}</ol></div>`;
 }
 
-export function renderVez(el, estado) {
+export function renderVez(el, estado, extra = {}) {
   const { resultado, fase, vez } = estado;
   const povo = resultado?.tipo === 'vitoria' ? resultado.povo : resultado ? null : vez;
 
@@ -81,6 +107,7 @@ export function renderVez(el, estado) {
   let resumo;
   if (resultado?.tipo === 'vitoria') resumo = `Vitória dos ${POVOS[resultado.povo].nome}.`;
   else if (resultado) resumo = 'Empate na clareira.';
+  else if (extra.computador === vez) resumo = 'O computador está pensando.';
   else resumo = fase === 'escolher'
     ? `Vez do ${POVOS[vez].curto}: escolham na reserva a peça que o ${POVOS[1 - vez].curto} vai colocar.`
     : `Vez do ${POVOS[vez].curto}: coloquem a peça recebida em uma casa vazia.`;
@@ -89,7 +116,7 @@ export function renderVez(el, estado) {
   el.style.setProperty('--cor-vez', cor);
   document.querySelector('.jogo')?.style.setProperty('--cor-vez', cor);
 
-  el.innerHTML = `<p class="sr">${resumo}</p>${cartaoPovo(0, estado)}${cartaoPovo(1, estado)}`;
+  el.innerHTML = `<p class="sr">${resumo}</p>${cartaoPovo(0, estado, extra)}${cartaoPovo(1, estado, extra)}`;
 
   // anima o cartão aceso quando muda de povo (ou quando a partida termina)
   const chave = `${povo}-${resultado ? 'fim' : ''}`;
