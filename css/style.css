@@ -56,10 +56,29 @@ a { color: inherit; }
 .jogo {
   max-width: 68rem; margin: 0 auto; padding: 1.5rem 1.25rem 2rem;
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem);
-  gap: 2rem; align-items: start;
+  grid-template-areas: "tabuleiro vez" "tabuleiro reserva";
+  grid-template-rows: auto 1fr;
+  gap: 1.25rem 2rem; align-items: start;
 }
+.clareira { grid-area: tabuleiro; }
+.painel-vez { grid-area: vez; }
+.painel-reserva { grid-area: reserva; }
 @media (max-width: 52rem) {
-  .jogo { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .jogo { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; grid-template-rows: none; gap: 1.25rem; }
+  .clareira, .painel-vez, .painel-reserva { grid-area: auto; }
+}
+/* Tela larga (computador): vez à esquerda, tabuleiro no meio, reserva à direita.
+   O tabuleiro cresce até caber na altura da janela. */
+@media (min-width: 75rem) {
+  .jogo {
+    max-width: 96rem;
+    grid-template-columns: minmax(17rem, 21rem) minmax(0, 1fr) minmax(17rem, 21rem);
+    grid-template-areas: "vez tabuleiro reserva";
+    grid-template-rows: auto;
+    gap: 2.5rem;
+  }
+  .jogo .clareira { max-width: min(46rem, max(30rem, calc(100vh - 17rem))); }
+  .jogo .modo { flex-direction: column; align-items: stretch; gap: 0.3rem; }
 }
 
 .clareira {

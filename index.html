@@ -33,7 +33,7 @@
     <div id="tabuleiro" class="tabuleiro"></div>
   </section>
 
-  <aside class="painel">
+  <aside class="painel painel-vez">
     <div class="modo">
       <label for="modo">Adversário</label>
       <select id="modo">
@@ -45,11 +45,13 @@
     </div>
     <div id="vez" class="vez" aria-live="polite"></div>
 
-    <section>
+    <section class="bloco-mao">
       <h2>Peça entregue</h2>
       <div id="mao" class="mao"></div>
     </section>
+  </aside>
 
+  <aside class="painel painel-reserva">
     <section>
       <h2>Fragmentos na reserva</h2>
       <div id="reserva" class="reserva"></div>
