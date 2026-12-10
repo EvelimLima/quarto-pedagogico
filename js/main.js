@@ -59,9 +59,6 @@ function mostrarVez() {
   }
 }
 
-function focar(seletor) {
-  document.querySelector(seletor)?.focus({ preventScroll: true });
-}
 
 function novaPartida() {
   partidaId++;
@@ -72,7 +69,6 @@ function novaPartida() {
   el.fim.hidden = true;
   render();
   if (vezDoComputador()) jogarComputador();
-  else focar('.ficha.disponivel');
 }
 
 /** A vez do computador: decide, coloca a peça recebida e entrega uma peça, com pausas para a turma acompanhar. */
@@ -129,9 +125,7 @@ function atualizar(novoEstado) {
   } else if (estado.fase === 'posicionar') {
     focar('.casa.livre');
     mostrarVez();
-  } else {
-    focar('.ficha.disponivel');
-  }
+  } 
 }
 
 /** A pessoa só joga quando é a vez dela e o computador não está pensando. */
