@@ -123,7 +123,6 @@ function atualizar(novoEstado) {
   } else if (vezDoComputador()) {
     if (!pensando) jogarComputador();
   } else if (estado.fase === 'posicionar') {
-    focar('.casa.livre');
     mostrarVez();
   } 
 }
